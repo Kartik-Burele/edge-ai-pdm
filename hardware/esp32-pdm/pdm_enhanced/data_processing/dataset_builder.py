@@ -67,6 +67,16 @@ def identify_continuous_segments(timestamps_ms: np.ndarray) -> list[tuple[int, i
     ]
 
 
+def event_clock_origin_ms(timestamps_ms: np.ndarray, segments: list[tuple[int, int]]) -> float:
+    """Return the timestamp that counts as t = 0 s for the event manifest.
+
+    Manifest times are measured from the start of the first usable segment of a recording.
+    The same origin must be used for every segment: restarting the clock after a timestamp
+    gap applies the event intervals again to data recorded after the motor has recovered.
+    """
+    return float(timestamps_ms[segments[0][0]])
+
+
 def parse_filename_metadata(filename: str) -> dict:
     """Parse fault type, iteration, and dataset type from raw CSV filename."""
     base = os.path.basename(filename)
@@ -141,10 +151,10 @@ def build_dataset() -> pd.DataFrame:
             continue
 
         window_counter = 0
+        t_base = event_clock_origin_ms(df_raw["timestamp_ms"].to_numpy(), segments)
         for seg_idx, (seg_start, seg_end) in enumerate(segments):
             seg_df = df_raw.iloc[seg_start:seg_end].reset_index(drop=True)
             seg_len = len(seg_df)
-            t_base = seg_df["timestamp_ms"].iloc[0]
 
             # Generate windows using adaptive stepping
             curr_idx = 0
